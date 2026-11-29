@@ -13,6 +13,7 @@
  */
 import type { RefCallback } from 'react'
 import type { SectionScroller, UseSectionScroller } from './contract/slots.ts'
+import { attachSidebarScrollState, isDrawerScrollport } from './local-sidebar-scroll-fix.ts'
 
 /** Sidebar-owned state of one hand-off. */
 export interface ScrollHandoff {
@@ -110,7 +111,7 @@ export function createScrollHandoff(): ScrollHandoff {
   let releaseViewport: (() => void) | undefined
   let lastSplit = Number.NEGATIVE_INFINITY
   const handle = (viewport: HTMLElement, event: WheelEvent): void => {
-    if (scroller === null || event.defaultPrevented) return
+    if (scroller === null || event.defaultPrevented || isDrawerScrollport(viewport)) return
     const delta = verticalWheelPixels(event, viewport.clientHeight)
     if (delta === undefined || delta === 0) return
     // A gesture split here stays here: native scrolling does not resume within its momentum.
@@ -176,7 +177,9 @@ export function createScrollHandoff(): ScrollHandoff {
       element.addEventListener('dragleave', onDragLeave, true)
       element.addEventListener('drop', stopDrag, true)
       element.addEventListener('dragend', stopDrag, true)
+      const releaseScrollState = attachSidebarScrollState(element)
       releaseViewport = () => {
+        releaseScrollState()
         stopDrag()
         element.removeEventListener('wheel', onWheel)
         element.removeEventListener('dragover', onDragOver, true)

@@ -19,6 +19,7 @@ import { installPlatformSessionPublisher } from './platform-session.ts'
 import { installOperationDiagnostics } from './operation-diagnostics.ts'
 import { DesktopAuthenticationEnd, receiveDesktopSecret } from './authentication.ts'
 import * as DesktopAuthentication from '@deepseek-ai/dsh-host-authentication-desktop'
+import { createDesktopWebExposure } from './local-web-exposure.ts'
 
 async function main(): Promise<void> {
   const runId = randomUUID() as PluginOperationRunId
@@ -51,6 +52,7 @@ async function main(): Promise<void> {
   if (receiverPath !== undefined && !isAbsolute(receiverPath)) throw new Error('--frame-receiver-path must be absolute')
   // Set before the launch-environment snapshot and profile evaluation; empty means the payload sits beside the runtime directory.
   process.env.DSH_PRIMARY_RUNTIME = process.argv[4] || join(runtimeDir, '..', 'runtime', 'primary-runtime')
+  const webExposure = createDesktopWebExposure(process.env)
   const installAnchor = join(runtimeDir, 'node_modules', '@deepseek-ai', 'dsh', 'package.json')
   const profile = loadProfileDirectory('dsh', projectDir, installAnchor)
   reportSkippedBundles('dsh', profile)
@@ -59,7 +61,7 @@ async function main(): Promise<void> {
     profile: 'desktop',
     resolvedProfile: { profile, installAnchor },
     patchFiles: [],
-    args: ['--no-open', '--host', '127.0.0.1', '--port', '0'],
+    args: webExposure.args,
     ...(pnpm === undefined ? {} : {
       packageManager: {
         command: process.execPath,
@@ -85,6 +87,7 @@ async function main(): Promise<void> {
     // Startup failure is reported by main; shutdown only owns a tree that booted.
     const running = await application.catch(() => undefined)
     await running?.shutdown.shutdown(0)
+    await webExposure.cleanup()
     await send({ type: 'shutdown-complete' })
     if (process.connected) process.disconnect()
     // A handle a disposed plugin left open would otherwise keep the Host alive past the shell's graceful
@@ -176,7 +179,7 @@ async function main(): Promise<void> {
   const url = `${ctx.webServer.protocol}//127.0.0.1:${String(ctx.webServer.port)}/`
   const injections = ctx.webServer.collectIndexInjections(admission.peer)
   if (!canPublish()) return
-  process.send?.({ type: 'ready', url, injections }, (error) => { if (error !== null) console.error(error) })
+  process.send?.({ type: 'ready', url, injections }, webExposure.readyCallback(ctx, url, canPublish))
 }
 
 if (import.meta.main) {
