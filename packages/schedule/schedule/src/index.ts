@@ -18,6 +18,7 @@ import type { SessionActivity } from '@deepseek-ai/dsh-workspace'
 import type {} from '@deepseek-ai/dsh-api-session-controller'
 import { ScheduleRuntime, type ScheduleRuntimeLimits } from './runtime.ts'
 import { scheduleDomain, scheduleTaskSchema, type ScheduleTask } from './storage.ts'
+import { normalizeScheduleModelSelection, patchedModelSelection, scheduleModelConfigSchema } from './local-model-selection.ts'
 import { deliveryHistoryPage } from './delivery-history.ts'
 import { createScheduleRecord, updateScheduleRecord } from './update.ts'
 import {
@@ -26,8 +27,8 @@ import {
 import type {
   ScheduleId, ScheduleCatalogEntry, ScheduleCreateRequest, ScheduleDeleteInactiveResult, ScheduleDeliveryHistoryRequest,
   ScheduleDeliveryHistoryResult, ScheduleEditRequest, ScheduleEditResult, ScheduleListRequest,
-  ScheduleListResult, SchedulePatch, ScheduleRecord, ScheduleRunRequest, ScheduleRunResult, ScheduleSessionCreateSpec,
-  ScheduleTarget, ScheduleTargetRequest, ScheduleViewRequest, ScheduleViewResult,
+  ScheduleListResult, ScheduleModelSelection, SchedulePatch, ScheduleRecord, ScheduleRunRequest, ScheduleRunResult,
+  ScheduleSessionCreateSpec, ScheduleTarget, ScheduleTargetRequest, ScheduleViewRequest, ScheduleViewResult,
 } from './types.ts'
 export type * from './client.ts'
 export { SourceError } from './source-error.ts'
@@ -100,6 +101,8 @@ export interface Config {
    * creates a Session at every delivery; omission defaults to 60. Timed and manual deliveries both wait for it.
    */
   newSessionIntervalSeconds?: number
+  /** Optional Host-wide fallback model override for scheduled tasks that do not specify their own model. */
+  defaultModel?: ScheduleModelSelection | undefined
 }
 
 /** Retained delivery-history window applied when the deployment states none. */
@@ -212,10 +215,11 @@ function revisedTask(
   let status = current.status
   if (patch.active === false) status = 'paused'
   else if (patch.active === true || changedRule && current.status === 'ended') status = 'active'
-  const { pendingDelivery, ...kept } = current
+  const { pendingDelivery, modelSelection: currentModelSelection, ...kept } = current
   return scheduleTaskSchema.parse({
     ...kept, record, target: nextTarget,
     involvedSessionIds: involved(actorSessionId, nextTarget, current.involvedSessionIds), status, updatedAt,
+    ...patchedModelSelection(currentModelSelection, patch.modelSelection),
     ...(pendingDelivery === undefined || changedRule || retargeted ? {} : { pendingDelivery }),
   })
 }
@@ -235,6 +239,7 @@ export class ScheduleService extends TypertRemoteService {
     deliveryHistoryRecords: z.number().step(1).min(1).max(10_000).default(DEFAULT_DELIVERY_HISTORY_RECORDS),
     newSessionIntervalSeconds: z.number().step(1).min(MIN_EVERY_INTERVAL_SECONDS).max(604_800)
       .default(DEFAULT_NEW_SESSION_INTERVAL_SECONDS),
+    defaultModel: scheduleModelConfigSchema,
   })
 
   /** Resolved retention and admission limits shared with the runtime that appends acknowledgments. */
@@ -277,6 +282,7 @@ export class ScheduleService extends TypertRemoteService {
         records: config.deliveryHistoryRecords ?? DEFAULT_DELIVERY_HISTORY_RECORDS,
       },
       newSessionIntervalMs: (config.newSessionIntervalSeconds ?? DEFAULT_NEW_SESSION_INTERVAL_SECONDS) * 1_000,
+      defaultModel: normalizeScheduleModelSelection(config.defaultModel),
     }
     this.ready = ctx.storageDomain.open(scheduleDomain).then(async (domain) => {
       try {
@@ -429,6 +435,7 @@ export class ScheduleService extends TypertRemoteService {
     const id = brandString<ScheduleId>(`schedule-${randomUUID()}`)
     const now = Date.now()
     const record = createScheduleRecord(id, request.title, request.prompt, request.timing, now)
+    const modelSelection = normalizeScheduleModelSelection(request.modelSelection)
     const target = await this.resolveTarget(request.target ?? { kind: 'new_once' }, signal)
     return this.serialize(async () => {
       const domain = await this.getDomain()
@@ -440,6 +447,7 @@ export class ScheduleService extends TypertRemoteService {
         record, target, involvedSessionIds: involved(actorSessionId, target, []), status: 'active',
         createdAt, updatedAt: createdAt,
         deliveryHistory: { records: [], earlierRecordsUnavailable: false, earlierRecordsPruned: false },
+        ...(modelSelection === undefined ? {} : { modelSelection }),
       })
       await domain.table('tasks').put(id, task)
       this.emitChanged()
@@ -739,6 +747,7 @@ export class ScheduleService extends TypertRemoteService {
       ...(this.runtime?.isExecutionActive(task.record.id) === true ? { executionActive: true as const } : {}),
       ...(floorEnd === undefined ? {} : { deliveryFloorEndsAt: new Date(floorEnd).toISOString() }),
       ...(task.lastDelivery === undefined ? {} : { lastDelivery: task.lastDelivery }),
+      ...(task.modelSelection === undefined ? {} : { modelSelection: task.modelSelection }),
     }
   }
 

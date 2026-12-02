@@ -60,6 +60,7 @@ import { TaskManagerPage, type TaskManagerInjected } from './TaskManagerPage.tsx
 import type { TaskDetailInjected } from './TaskDetail.tsx'
 import { TaskManagerIcon } from './TaskManagerIcon.tsx'
 import { sessionLinkState } from './session-link.ts'
+import { loadScheduleModelCatalog } from './local-model-select.tsx'
 import { en, ja, es, fr, de, ru, pt, NS, zh, type ScheduleCatalogKey } from './locales.ts'
 import { en as managerEn, ja as managerJa, es as managerEs, fr as managerFr, de as managerDe, ru as managerRu, pt as managerPt, zh as managerZh, type TaskManagerKey } from './task-manager-locales.ts'
 
@@ -193,6 +194,7 @@ export function apply(ctx: ClientContext): void {
           const result = await settle(() => ctx.remote.schedule.deliveryLimits())
           return result?.ok === true ? result.value.newSessionIntervalSeconds : undefined
         },
+        loadModelCatalog: () => loadScheduleModelCatalog(ctx),
       },
     }
     // The Sidebar persists a tab's layout record and not its navigation

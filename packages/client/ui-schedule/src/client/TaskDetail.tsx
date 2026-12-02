@@ -6,6 +6,7 @@ import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots
 import type { ScheduleCatalogEntry, ScheduleCreateRequest, ScheduleEditRequest, ScheduleId } from '@deepseek-ai/dsh-schedule/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { ModelCatalog } from '@deepseek-ai/dsh-api-remotes/client'
 import {
   Button, IconCloseOutlineRegular, IconEllipsisOutlineRegular, IconPauseOutlineRegular, IconPlayOutlineRegular,
   IconChevronRightOutlineRegular, Menu, MenuItemButton, Modal, Tooltip,
@@ -50,6 +51,8 @@ export interface HostTaskActions {
   readonly run: (id: ScheduleId) => Promise<'queued' | { readonly failed: HostRunFailure }>
   /** Read the configured minimum new-conversation interval; undefined means the read failed. */
   readonly loadNewSessionInterval: () => Promise<number | undefined>
+  /** Read the Host's available model catalog for per-task model selection; undefined means unavailable. */
+  readonly loadModelCatalog?: () => Promise<ModelCatalog | undefined>
 }
 
 /** The two views of one task's detail: its rule, or its saved delivery records. */
@@ -274,7 +277,8 @@ function TaskDetailView(props: TaskDetailProps): ReactNode {
     const existingBase = base as ScheduleCatalogEntry
     const outcome = task === undefined
       ? await props.onCreateTask({ title: draft.title.trim(), prompt: draft.prompt.trim(),
-        timing: timingFromDraft(draft, true), target: draftTarget(draft) })
+        timing: timingFromDraft(draft, true), target: draftTarget(draft),
+        ...(draft.modelSelection === undefined ? {} : { modelSelection: draft.modelSelection }) })
       : await hostActions.edit({ id: task.id, action: 'update', patch: taskDraftPatch(draft, existingBase, true),
         expectedUpdatedAt: existingBase.updatedAt ?? null })
     if (outcome === 'saved' || 'created' in outcome) {
@@ -389,7 +393,7 @@ function TaskDetailView(props: TaskDetailProps): ReactNode {
             : failure !== null && <p className={css.saveFailure} role="alert">{t(failure)}</p>}
           <TaskEditorFields draft={draft} onChange={setDraft}
             disabled={pending || executionActive || deletingTask} held={actionHold}
-            projects={projects} original={base} t={t} />
+            projects={projects} original={base} loadModelCatalog={hostActions.loadModelCatalog} t={t} />
           {draft.target === 'new'
             && <NewSessionLimit load={hostActions.loadNewSessionInterval} t={t} />}
           {failure === null && issue !== undefined && issue !== 'incomplete'

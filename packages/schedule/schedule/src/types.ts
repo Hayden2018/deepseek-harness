@@ -13,6 +13,16 @@ import type {} from '@deepseek-ai/dsh-workspace/types'
 /** Stable globally unique reminder identity. */
 export type ScheduleId = Branded<'ScheduleId'>
 
+/** Per-task model override persisted on a Schedule task or configured as a Host default. */
+export interface ScheduleModelSelection {
+  /** Registered LLM provider route. */
+  readonly provider: string
+  /** Provider-owned model id. */
+  readonly model: string
+  /** Adapter-owned reasoning effort; omission uses adapter defaults. */
+  readonly reasoningEffort?: string
+}
+
 /** Durable one-shot reminder created from a positive delay. */
 export interface AfterScheduleRecord {
   /** Globally unique task identity. */
@@ -478,6 +488,8 @@ export type ScheduleCatalogEntry = ScheduleRecord & {
   readonly deliveryFloorEndsAt?: string
   /** Most recent durably acknowledged inbox delivery, when available. */
   readonly lastDelivery?: ScheduleDeliveryReceipt
+  /** Optional per-task model override applied on delivery. */
+  readonly modelSelection?: ScheduleModelSelection
 }
 
 /** Host task creation request. */
@@ -490,6 +502,8 @@ export interface ScheduleCreateRequest {
   readonly timing: ScheduleTiming
   /** Delivery destination; omission creates one Session at first delivery and reuses it. */
   readonly target?: ScheduleTargetRequest
+  /** Optional per-task model override applied on delivery. */
+  readonly modelSelection?: ScheduleModelSelection
 }
 
 /** Host-wide task list request. */
@@ -545,6 +559,8 @@ export interface SchedulePatch {
   readonly target?: ScheduleTargetRequest
   /** `false` pauses the task; `true` resumes a recurrence from its first future occurrence. */
   readonly active?: boolean
+  /** Replacement per-task model override; `null` clears it back to the default model. */
+  readonly modelSelection?: ScheduleModelSelection | null
 }
 
 /** One closed edit operation. */
