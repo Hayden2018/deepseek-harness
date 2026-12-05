@@ -1,0 +1,16 @@
+/* Local fork: sizing for the task model menu. The zone inventory's fixed
+   height keeps its recent block stable, but the model list is short: it
+   shrinks to its rows and only caps at the zone menu's bound, so a few
+   models leave no empty card below them. The doubled class beats the
+   TaskMenu card's own max-height regardless of stylesheet order. */
+.modelMenu.modelMenu {
+  height: fit-content;
+  max-height: min(420px, calc(100dvh - 48px));
+}
+
+/* Same stronger section hairline the zone menu uses for its group breaks. */
+.modelMenu [role='separator'] {
+  height: 0.5px;
+  margin: 6px 4px;
+  background: var(--dsw-alias-border-l3);
+}

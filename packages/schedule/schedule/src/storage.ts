@@ -8,6 +8,7 @@ import type { MessageId } from '@deepseek-ai/dsh-llm/types'
 import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
 import { decodeScheduleRecord } from './domain.ts'
 import type { ScheduleDeliveryRecord, ScheduleId, ScheduleRecord, ScheduleTarget } from './types.ts'
+import { scheduleModelSelectionSchema } from './local-model-selection.ts'
 
 const recordSchema = z.unknown().transform((value, context): ScheduleRecord => {
   try {
@@ -76,6 +77,7 @@ export const scheduleTaskSchema = z.object({
   lastDelivery: deliveryReceiptSchema.optional(),
   deliveryHistory: deliveryHistorySchema.optional(),
   pendingDelivery: z.object({ targetSessionId: sessionIdSchema }).strict().optional(),
+  modelSelection: scheduleModelSelectionSchema.optional(),
 }).strict().transform(({ sessionId, target: savedTarget, lastDelivery, deliveryHistory, ...task }, context) => {
   const binding = savedTarget === undefined && sessionId !== undefined ? sessionIdSchema.safeParse(sessionId) : undefined
   if (binding?.success === false) {

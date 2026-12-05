@@ -1,0 +1,84 @@
+/* Local fork styling overrides.
+ * Loaded once from packages/client/ui-theme/src/client/styles.ts so upstream
+ * component stylesheets stay untouched. See LOCAL_CHANGES.md for details. */
+
+/* 1. Disable mobile WebKit tap highlight flash. */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 2. Mobile Settings modal: use 100dvh so dynamic browser chrome does not clip
+ *    the dialog. Specificity (0, 2, 0) beats `.panel` (0, 1, 0) while yielding
+ *    to the narrow-browser `@media (max-width: 767px)` `height: 100%` rule
+ *    (0, 3, 1). */
+@supports (height: 100dvh) {
+  [data-shortcut-modal='settings'][role='dialog'] {
+    height: min(800px, calc(100dvh - 2 * max(24px, var(--dsh-frame-overlay-top, 24px))));
+  }
+}
+
+/* 3. Hero composer input: raise two-line floor from 52px to 60px so larger
+ *    content fonts still keep breathing room below the text. */
+[data-conversation-content][data-content-phase='hero'] [data-composer-input] {
+  min-height: 60px;
+}
+
+/* 4. Wider active session title in header breadcrumbs (480px plain crumb,
+ *    504px active subagent switcher); ancestor breadcrumbs stay at upstream
+ *    220px / 244px. */
+[data-conversation-header-leading] ~ div nav > span:last-child > span:last-child,
+[data-conversation-header-leading] ~ div nav > span:only-child {
+  max-width: 480px;
+}
+
+[data-conversation-header-leading] ~ div nav > span:last-child [data-subagent-action] > button {
+  max-width: 504px;
+}
+
+/* 5. Sidebar scroll fix (Options A + B for Android Chrome fractional-DPR
+ *    scroll deadlock and drawer two-swipe boundary stop). Paired with
+ *    packages/client/ui-sidebar/src/client/local-sidebar-scroll-fix.ts. */
+
+/* Prevent drawer overscroll from chaining into the background page or
+ * triggering mobile pull-to-refresh at the top of the sidebar list. */
+[data-sidebar-drawer] [data-sidebar-scrollport] {
+  overscroll-behavior-y: contain;
+}
+
+/* Option B (non-drawer two-scroller layout): override Chromium's zero-tolerance
+ * `@container scroll-state(scrollable: bottom)` rule with `< 1px`-tolerant
+ * `data-sidebar-scroll-locked`. Specificity (0, 4, 0) / (0, 5, 0) beats
+ * `.root:not(.rail) .listArea` (0, 3, 0). */
+[data-sidebar-scrollport][data-sidebar-scrollport] [data-sidebar-list-area][data-sidebar-list-area] {
+  overflow-y: auto;
+}
+
+[data-sidebar-scrollport][data-sidebar-scroll-locked] [data-sidebar-list-area][data-sidebar-list-area][data-sidebar-list-area] {
+  overflow-y: hidden;
+}
+
+/* Option A (mobile drawer single-scroller layout): let `[data-sidebar-scrollport]`
+ * be the sole native scroller so one continuous touch fling scrolls through
+ * navigation and all sessions without stopping at the nav boundary. */
+[data-sidebar-drawer] [data-sidebar-scrollport] div:has(> [data-sidebar-workspace-header]):has(> [data-sidebar-list-area]) {
+  max-height: none;
+}
+
+[data-sidebar-drawer] [data-sidebar-scrollport] div:has(> [data-sidebar-workspace-header] input[tabindex='0']):has(> [data-sidebar-list-area]) {
+  height: auto;
+  min-height: 100cqh;
+}
+
+[data-sidebar-drawer] [data-sidebar-scrollport] [data-sidebar-workspace-header][data-sidebar-workspace-header] {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  border-radius: 0;
+  background: var(--dsw-specific-sidebar-fill);
+}
+
+[data-sidebar-drawer] [data-sidebar-scrollport] [data-sidebar-list-area][data-sidebar-list-area][data-sidebar-list-area][data-sidebar-list-area] {
+  overflow: visible;
+  scrollbar-gutter: auto;
+  padding-right: calc(var(--dsh-sidebar-inline-padding) - 2px);
+}
