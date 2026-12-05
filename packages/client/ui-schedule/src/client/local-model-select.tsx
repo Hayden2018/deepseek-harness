@@ -6,10 +6,10 @@
  * hook lines.
  */
 
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
-import type { ModelCatalog, ModelCatalogModel, ModelProviderGroup } from '@deepseek-ai/dsh-api-remotes/client'
+import type { ModelCatalog, ModelCatalogModel, ModelProviderGroup } from '@deepseek-ai/dsh-api-settings-controller/types'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ScheduleModelSelection } from '@deepseek-ai/dsh-schedule/client'
 import { TextSearchIndex } from '@deepseek-ai/dsh-util-text-search'
@@ -54,23 +54,23 @@ export function modelSelectionPatch(
   return { modelSelection: draft ?? null }
 }
 
-type SessionRemoteNamespace = ClientContext['remote']['session']
-type OptionalRemoteSessionContext = {
-  get(name: 'remote.session'): SessionRemoteNamespace | undefined
+type ModelsRemoteNamespace = ClientContext['remote']['models']
+type OptionalRemoteModelsContext = {
+  get(name: 'remote.models'): ModelsRemoteNamespace | undefined
 }
 
 /**
- * Load the Host's current model catalog through the optional `remote.session` service.
+ * Load the Host's current model catalog through the optional `remote.models` service.
  * @param ctx - Browser plugin context.
  * @returns The loaded model catalog, or undefined when unavailable or failed.
  */
 export async function loadScheduleModelCatalog(ctx: ClientContext): Promise<ModelCatalog | undefined> {
   try {
-    // Read `'remote.session'` directly from the service store so accessing `.session` on
-    // `ctx.remote` does not require adding `'remote.session'` to `ui-schedule`'s inject list.
-    const sessionRemote = (ctx as OptionalRemoteSessionContext).get('remote.session')
-    if (sessionRemote === undefined) return undefined
-    const result = await sessionRemote.modelCatalog()
+    // Read `'remote.models'` directly from the service store so accessing `.models` on
+    // `ctx.remote` does not require adding `'remote.models'` to `ui-schedule`'s inject list.
+    const modelsRemote = (ctx as OptionalRemoteModelsContext).get('remote.models')
+    if (modelsRemote === undefined) return undefined
+    const result = await modelsRemote.catalog()
     return result.ok ? result.value : undefined
   } catch (_error: unknown) {
     // A rejected catalog read falls back gracefully without breaking the task editor.
@@ -151,6 +151,33 @@ export function ScheduleModelRows({ value, disabled, loadModelCatalog, onChange,
     [indexed],
   )
 
+  const clearQuery = useCallback((): void => { setQuery('') }, [])
+  const selectModel = useCallback((nextId: string): void => {
+    setQuery('')
+    if (nextId === '') {
+      onChange(undefined)
+      return
+    }
+    const found = byId.get(nextId)
+    if (found === undefined) return
+    const nextEfforts = found.model.reasoning?.efforts ?? []
+    const keepEffort = value?.reasoningEffort !== undefined
+      && nextEfforts.some(effort => effort.id === value.reasoningEffort)
+    onChange({
+      provider: found.provider,
+      model: found.model.id,
+      ...(keepEffort ? { reasoningEffort: value.reasoningEffort } : {}),
+    })
+  }, [byId, onChange, value?.reasoningEffort])
+  const selectEffort = useCallback((nextEffort: string): void => {
+    if (value === undefined) return
+    onChange({
+      provider: value.provider,
+      model: value.model,
+      ...(nextEffort === '' ? {} : { reasoningEffort: nextEffort }),
+    })
+  }, [onChange, value])
+
   if (loadModelCatalog === undefined && value === undefined) return null
 
   const selectedRouteId = value === undefined ? '' : routeId(value.provider, value.model)
@@ -209,33 +236,6 @@ export function ScheduleModelRows({ value, disabled, loadModelCatalog, onChange,
       : []),
   ]
 
-  const selectModel = (nextId: string): void => {
-    setQuery('')
-    if (nextId === '') {
-      onChange(undefined)
-      return
-    }
-    const found = byId.get(nextId)
-    if (found === undefined) return
-    const nextEfforts = found.model.reasoning?.efforts ?? []
-    const keepEffort = value?.reasoningEffort !== undefined
-      && nextEfforts.some(effort => effort.id === value.reasoningEffort)
-    onChange({
-      provider: found.provider,
-      model: found.model.id,
-      ...(keepEffort ? { reasoningEffort: value.reasoningEffort } : {}),
-    })
-  }
-
-  const selectEffort = (nextEffort: string): void => {
-    if (value === undefined) return
-    onChange({
-      provider: value.provider,
-      model: value.model,
-      ...(nextEffort === '' ? {} : { reasoningEffort: nextEffort }),
-    })
-  }
-
   return <>
     <RuleSelectRow
       label={copy.modelLabel}
@@ -243,7 +243,7 @@ export function ScheduleModelRows({ value, disabled, loadModelCatalog, onChange,
       current={currentModelLabel}
       disabled={disabled}
       listClassName={localCss.modelMenu}
-      onDismiss={() => { setQuery('') }}
+      onDismiss={clearQuery}
       items={modelItems}
       header={indexed.length > 8
         ? <input
