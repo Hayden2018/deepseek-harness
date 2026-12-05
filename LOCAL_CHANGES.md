@@ -14,7 +14,7 @@ All non-trivial logic and styling live in dedicated `local-*` files, connected t
 | 5 | Hide right-sidebar Browser guide & shortcut on non-Desktop Web clients | `packages/client/ui-sidebar-browser/src/client/local-web-carrier-filter.ts` | `packages/client/ui-sidebar-browser/src/client/index.ts` | 3 single-line hooks |
 | 6 | Unhide `session-search` bundle in Plugin Manager | — | `packages/experimental/session-search/package.json` | 1 line |
 | 7 | Android Chrome fractional-DPR sidebar scroll fix (JS state tracker + CSS) | `packages/client/ui-sidebar/src/client/local-sidebar-scroll-fix.ts` + section 5 of `local-overrides.css` | `packages/client/ui-sidebar/src/client/scroll-handoff.ts` | 3 single-line hooks |
-| 8 | Per-task (and optional global default) model selection for scheduled jobs + Automation tasks UI picker | `packages/schedule/schedule/src/local-model-selection.ts`, `packages/client/ui-schedule/src/client/local-model-select.tsx`, `packages/client/ui-schedule/src/client/locales/local-model-select.ts` | `packages/schedule/schedule/src/{types,storage,index,runtime}.ts`, `packages/schedule/tool-schedule/src/index.ts`, `packages/client/ui-schedule/src/client/{index,TaskDetail,TaskEditorFields}.{ts,tsx}` | Minimal hooks (no schema version bump, no upstream locale edits) |
+| 8 | Per-task (and optional global default) model selection for scheduled jobs + Automation tasks UI picker | `packages/schedule/schedule/src/local-model-selection.ts`, `packages/client/ui-schedule/src/client/local-model-select.tsx` + `local-model-select.module.css`, `packages/client/ui-schedule/src/client/locales/local-model-select.ts` | `packages/schedule/schedule/src/{types,storage,index,runtime}.ts`, `packages/schedule/tool-schedule/src/index.ts`, `packages/client/ui-schedule/src/client/{index,TaskDetail,TaskEditorFields}.{ts,tsx}` | Minimal hooks (no schema version bump, no upstream locale edits) |
 
 ---
 
@@ -103,6 +103,7 @@ All non-trivial logic and styling live in dedicated `local-*` files, connected t
 - **Local files**:
   - `packages/schedule/schedule/src/local-model-selection.ts`
   - `packages/client/ui-schedule/src/client/local-model-select.tsx`
+  - `packages/client/ui-schedule/src/client/local-model-select.module.css`
   - `packages/client/ui-schedule/src/client/locales/local-model-select.ts`
 - **Upstream hooks**:
   - `packages/schedule/schedule/src/types.ts` — export `ScheduleModelSelection` and add optional `modelSelection` to `ScheduleCatalogEntry`, `ScheduleCreateRequest`, and `SchedulePatch` (`null` clears).
@@ -116,7 +117,7 @@ All non-trivial logic and styling live in dedicated `local-*` files, connected t
 - **How it works**:
   - **Precedence**: `task.modelSelection ?? config.defaultModel` (when neither is set, scheduled jobs inherit the Session / Host default model unchanged).
   - **Delivery & restoration**: For `new` / `new_once` targets while idle, `agent.model.select(...)` runs immediately before `agent.followup(message)` so the selection flushes durably with the reminder. Every delivery is also armed by `messageId` on `agent/inbox/claimed` (synchronously before `ReactLoopAgent.preStep()` reads `agent.model.current()`), so busy Sessions are never hijacked mid-turn; for existing `session` targets, the previous selection is restored on `turn/end` unless the user manually switched models mid-turn.
-  - **UI**: `ScheduleModelRows` loads `ctx.get('remote.session')?.modelCatalog()` and renders a searchable **Model** selector (plus **Reasoning effort** when the selected model advertises efforts or carries a saved effort) using the existing `RuleSelectRow` component and EN/ZH copy in `locales/local-model-select.ts`.
+  - **UI**: `ScheduleModelRows` reads the model catalog through `ctx.get('remote.session')` and renders a searchable **Model** selector (plus **Reasoning effort** when the selected model advertises efforts or carries a saved effort) using the existing `RuleSelectRow` component and EN/ZH copy in `locales/local-model-select.ts`. The menu uses `local-model-select.module.css` (`height: fit-content` with the zone menu's 420px cap) instead of the zone inventory's fixed-height class, so short model lists leave no empty card below them.
 - **How to revert**: Remove the hooks in the 8 upstream files listed above and delete the 3 `local-*` files.
 
 ---

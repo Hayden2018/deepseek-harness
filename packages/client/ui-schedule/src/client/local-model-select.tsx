@@ -17,6 +17,7 @@ import { RuleSelectRow } from './RuleSelectRow.tsx'
 import type { TaskMenuEntry } from './TaskMenu.tsx'
 import { localModelCopy } from './locales/local-model-select.ts'
 import css from './TaskManagerPage.module.css'
+import localCss from './local-model-select.module.css'
 
 /** Stable opaque menu item id for one provider/model route. */
 function routeId(provider: string, model: string): string {
@@ -241,7 +242,7 @@ export function ScheduleModelRows({ value, disabled, loadModelCatalog, onChange,
       value={selectedRouteId}
       current={currentModelLabel}
       disabled={disabled}
-      listClassName={css.zoneMenu}
+      listClassName={localCss.modelMenu}
       onDismiss={() => { setQuery('') }}
       items={modelItems}
       header={indexed.length > 8
