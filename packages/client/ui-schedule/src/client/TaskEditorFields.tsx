@@ -3,8 +3,9 @@ import type { ChangeEvent, ReactNode } from 'react'
 import { useCallback, useId, useRef, useState } from 'react'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
+import type { ModelCatalog } from '@deepseek-ai/dsh-api-settings-controller/types'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { ScheduleCatalogEntry, SchedulePatch, ScheduleTargetRequest } from '@deepseek-ai/dsh-schedule/client'
+import type { ScheduleCatalogEntry, ScheduleModelSelection, SchedulePatch, ScheduleTargetRequest } from '@deepseek-ai/dsh-schedule/client'
 import { Cron, RRule } from '@deepseek-ai/dsh-util-time'
 import clsx from 'clsx'
 import { DEFAULT_WORKSPACE_DIRECTORY, workspaceDisplayTitle } from '@deepseek-ai/dsh-api-workspace-controller/default-workspace'
@@ -18,6 +19,7 @@ import { formatScheduleFrequency, zoneLabel } from './schedule-format.ts'
 import type { FrequencyZone } from './schedule-format.ts'
 import { RuleStepper, RuleWeekdayRow } from './TaskRuleControls.tsx'
 import { IconCalendarOutlineRegular } from './CalendarIcon.tsx'
+import { ScheduleModelRows, modelSelectionPatch } from './local-model-select.tsx'
 import type { TaskManagerKey } from './task-manager-locales.ts'
 import css from './TaskManagerPage.module.css'
 
@@ -28,6 +30,7 @@ export interface TaskEditorDraft extends TimingDraft {
   readonly target: 'session' | 'new_once' | 'new'
   readonly sessionId: string
   readonly cwd: string
+  readonly modelSelection?: ScheduleModelSelection | undefined
 }
 
 /** Registered Workspaces offered as the directory of a created Session. */
@@ -56,6 +59,7 @@ export function taskDraft(task: ScheduleCatalogEntry): TaskEditorDraft {
     ...timingFromRecord(task), title: task.title, prompt: task.prompt,
     target: task.target.kind, sessionId: task.target.kind === 'session' ? task.target.sessionId : '',
     cwd: task.target.kind === 'session' ? '' : task.target.create.cwd ?? '',
+    ...(task.modelSelection === undefined ? {} : { modelSelection: task.modelSelection }),
   }
 }
 
@@ -94,19 +98,21 @@ export function taskDraftPatch(draft: TaskEditorDraft, original: ScheduleCatalog
     ...(draft.prompt.trim() === seeded.prompt.trim() ? {} : { prompt: draft.prompt.trim() }),
     ...(timingChanged ? { timing: timingFromDraft(draft, intervalFromNow) } : {}),
     ...(targetChanged ? { target: draftTarget(draft, original) } : {}),
+    ...modelSelectionPatch(draft.modelSelection, seeded.modelSelection),
   }
 }
 
 /** Reapply changed field groups only after the user chooses to review a newer revision. */
 export function reapplyTaskDraft(draft: TaskEditorDraft, latest: ScheduleCatalogEntry, changes: SchedulePatch): TaskEditorDraft {
-  const { title, prompt, target, sessionId, cwd, ...timing } = draft
+  const { title, prompt, target, sessionId, cwd, modelSelection, ...timing } = draft
   const { title: latestTitle, prompt: latestPrompt, target: latestTarget,
-    sessionId: latestSessionId, cwd: latestCwd, ...latestTiming } = taskDraft(latest)
+    sessionId: latestSessionId, cwd: latestCwd, modelSelection: latestModelSelection, ...latestTiming } = taskDraft(latest)
   return {
     ...(changes.timing === undefined ? latestTiming : timing),
     title: changes.title === undefined ? latestTitle : title,
     prompt: changes.prompt === undefined ? latestPrompt : prompt,
     ...(changes.target === undefined ? { target: latestTarget, sessionId: latestSessionId, cwd: latestCwd } : { target, sessionId, cwd }),
+    modelSelection: changes.modelSelection === undefined ? latestModelSelection : modelSelection,
   }
 }
 
@@ -126,13 +132,14 @@ export function draftTarget(draft: TaskEditorDraft, original?: ScheduleCatalogEn
  * @param props.disabled - whether the fields reject input.
  * @param props.held - whether a disabled state keeps the enabled look because it lasts only one brief request.
  */
-export function TaskEditorFields({ draft, onChange, projects, disabled, held, original, t }: {
+export function TaskEditorFields({ draft, onChange, projects, disabled, held, original, loadModelCatalog, t }: {
   readonly draft: TaskEditorDraft
   readonly onChange: (draft: TaskEditorDraft) => void
   readonly projects: ProjectChoices
   readonly disabled: boolean
   readonly held: boolean
   readonly original?: ScheduleCatalogEntry | undefined
+  readonly loadModelCatalog?: (() => Promise<ModelCatalog | undefined>) | undefined
   readonly t: PropsLocale<'schedule.manager'>['t']
 }): ReactNode {
   const [dateOpen, setDateOpen] = useState(false)
@@ -171,6 +178,9 @@ export function TaskEditorFields({ draft, onChange, projects, disabled, held, or
       cwd: value === 'session' ? '' : draft.target === 'session' ? projects.defaultCwd : draft.cwd })
   }, [change, currentSessionId, draft, projects.defaultCwd])
   const changeCwd = useCallback((cwd: string): void => { change({ cwd }) }, [change])
+  const changeModelSelection = useCallback((modelSelection: ScheduleModelSelection | undefined): void => {
+    change({ modelSelection })
+  }, [change])
   const changeFrequency = useCallback((value: string): void => {
     const frequency = value === 'weekdays' ? 'weekly' : value as FrequencyPreset
     change({ frequency, ...(value === 'weekdays' ? { weekdays: [1, 2, 3, 4, 5] } : {}),
@@ -217,6 +227,8 @@ export function TaskEditorFields({ draft, onChange, projects, disabled, held, or
         current={projects.items.find(choice => choice.value === draft.cwd)?.label ?? (draft.cwd || t('host.ungrouped'))}
         listClassName={css.workspaceMenu} items={workspaceItems.length === 0 ? [{ id: '', label: t('host.ungrouped'), disabled: true }]
           : workspaceItems} onChange={changeCwd} />}
+      <ScheduleModelRows value={draft.modelSelection} disabled={disabled} loadModelCatalog={loadModelCatalog}
+        onChange={changeModelSelection} t={t} />
     </div>
     <section className={css.editorField} aria-label={t('rule.title')}><h3>{t('rule.title')}</h3><div className={css.ruleRows}>
       <RuleSelectRow label={t('rule.repeat')} value={frequencyValue} disabled={disabled} items={frequencyItems}
