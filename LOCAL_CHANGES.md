@@ -122,6 +122,15 @@ All non-trivial logic and styling live in dedicated `local-*` files, connected t
 
 ---
 
+## Repository & Local Environment Settings (No Upstream Diff)
+
+These settings live outside git history (GitHub repo settings or untracked local files) so they never conflict with upstream `.github/workflows/` or `lefthook.yml`:
+
+- **GitHub Actions disabled on fork (`Hayden2018/deepseek-harness`)**: Actions are disabled at the repository level (`gh api -X PUT repos/Hayden2018/deepseek-harness/actions/permissions -F enabled=false`) to prevent upstream cron/push/PR workflows (which depend on upstream secrets, private actions, and self-hosted runners) from firing false-positive failure emails. Re-enable in GitHub **Settings → Actions → General** or with `-F enabled=true`.
+- **Local Lefthook overrides (`lefthook-local.yml`, excluded via `.git/info/exclude`)**: Skips `pre-merge-commit` and `pre-push` (`pnpm run typecheck`) while keeping `pre-commit` hooks (staged `oxlint`, whitespace, etc.) active across `pnpm install` runs. On a fresh clone, recreate `lefthook-local.yml` with `skip: true` under `pre-merge-commit` and `pre-push` and add `lefthook-local.yml` to `.git/info/exclude`.
+
+---
+
 ## Updating Against Upstream `master`
 
 ```sh
