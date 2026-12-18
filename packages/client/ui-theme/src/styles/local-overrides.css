@@ -82,3 +82,27 @@
   scrollbar-gutter: auto;
   padding-right: calc(var(--dsh-sidebar-inline-padding) - 2px);
 }
+
+/* 6. Plugin Manager desktop phantom vertical scroll fix: size workspace regions
+ *    against the `.page` container (`100cqh`) instead of `100dvh` so the 40px
+ *    Windows/Linux Electron titlebar padding on `.frame` does not leave ~40px
+ *    of phantom scroll room on non-overflowing plugin pages. Specificities
+ *    (0, 2, 1) / (0, 4, 3) / (0, 3, 3) beat upstream CSS module rules
+ *    `.page` (0, 1, 0), `.navigation` (0, 1, 0), `.navigation[data-mobile]`
+ *    (0, 2, 0), and `.content[data-empty]` (0, 2, 0). */
+section[data-plugin-panel][data-plugin-panel] {
+  container: plugin-page / size;
+}
+
+[data-plugin-panel] > [data-plugin-body] > div > div > nav[aria-busy]:not([data-mobile]) {
+  height: max(0px, calc(100cqh - var(--mine-top-offset) - 1px));
+}
+
+[data-plugin-panel] > [data-plugin-body] > div > div > nav[aria-busy][data-mobile] {
+  min-height: max(0px, calc(100cqh - var(--mine-top-offset) - 1px));
+}
+
+[data-plugin-panel] > [data-plugin-body] > div > div > div[data-empty] {
+  --mine-empty-offset: max(0px, calc((100cqh - var(--plugin-header-compact-height, 52px) - 1px) * 0.08));
+  min-height: max(0px, calc(100cqh - var(--plugin-header-compact-height, 52px) - 1px));
+}

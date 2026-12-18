@@ -7,7 +7,7 @@ All non-trivial logic and styling live in dedicated `local-*` files, connected t
 
 | # | Customization | Dedicated Local File(s) | Upstream Hook File(s) | Upstream Diff Size |
 |---|---|---|---|---|
-| 1 | Consolidated UI/CSS overrides (tap highlight, mobile Settings `100dvh`, hero input floor, wider active session title, sidebar scroll CSS) | `packages/client/ui-theme/src/styles/local-overrides.css` | `packages/client/ui-theme/src/client/styles.ts` | +1 line |
+| 1 | Consolidated UI/CSS overrides (tap highlight, mobile Settings `100dvh`, hero input floor, wider active session title, sidebar scroll CSS, desktop Plugin Manager `100cqh` scroll fix) | `packages/client/ui-theme/src/styles/local-overrides.css` | `packages/client/ui-theme/src/client/styles.ts` | +1 line |
 | 2 | Full-width mobile sidebar drawer | — | `packages/client/ui-layout/src/client/AppFrame.tsx` | 1 line |
 | 3 | Windows Desktop `AppUserModelId` and window icon | `apps/desktop/src/local-windows-identity.ts` | `apps/desktop/src/main.ts` | +2 lines |
 | 4 | Unified Desktop + Web launch (`DSH_DESKTOP_WEB_*` flags and state file) | `apps/desktop-host/src/local-web-exposure.ts` | `apps/desktop-host/src/index.ts` | 5 single-line hooks |
@@ -30,6 +30,7 @@ All non-trivial logic and styling live in dedicated `local-*` files, connected t
   3. **Taller hero composer input**: raises `[data-conversation-content][data-content-phase='hero'] [data-composer-input]` `min-height` from `52px` to `60px` so larger content fonts keep breathing room below two lines.
   4. **Wider active session title in header breadcrumbs**: raises the current breadcrumb `max-width` to `480px` and the active subagent switcher button `max-width` to `504px` via `[data-conversation-header-leading] ~ div nav > span:last-child ...`. Ancestor breadcrumbs and ancestor subagent switchers automatically retain upstream's `220px` / `244px` caps.
   5. **Sidebar scroll fix CSS**: companion styles for Customization #7 (see below).
+  6. **Desktop Plugin Manager phantom scroll fix**: switches `section[data-plugin-panel]` from `inline-size` to `size` containment and overrides the Plugin Manager sidebar (`nav[aria-busy]`), mobile list (`nav[aria-busy][data-mobile]`), and empty landing pane (`div[data-empty]`) from `100dvh` to `100cqh`, eliminating the ~40px phantom vertical scroll caused by the Windows/Linux Electron titlebar padding on `.frame` when a plugin page does not overflow.
 - **How to revert**: Delete individual sections from `local-overrides.css`; if all sections are retired, delete `local-overrides.css` and remove its 1-line import from `packages/client/ui-theme/src/client/styles.ts`.
 
 ---
