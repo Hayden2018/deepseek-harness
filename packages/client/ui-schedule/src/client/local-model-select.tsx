@@ -56,19 +56,19 @@ export function modelSelectionPatch(
 
 type ModelsRemoteNamespace = ClientContext['remote']['models']
 type OptionalRemoteModelsContext = {
-  get(name: 'remote.models'): ModelsRemoteNamespace | undefined
+  get(name: 'remote:models'): ModelsRemoteNamespace | undefined
 }
 
 /**
- * Load the Host's current model catalog through the optional `remote.models` service.
+ * Load the Host's current model catalog through the optional `remote:models` service.
  * @param ctx - Browser plugin context.
  * @returns The loaded model catalog, or undefined when unavailable or failed.
  */
 export async function loadScheduleModelCatalog(ctx: ClientContext): Promise<ModelCatalog | undefined> {
   try {
-    // Read `'remote.models'` directly from the service store so accessing `.models` on
-    // `ctx.remote` does not require adding `'remote.models'` to `ui-schedule`'s inject list.
-    const modelsRemote = (ctx as OptionalRemoteModelsContext).get('remote.models')
+    // Read `'remote:models'` directly from the service store so accessing `.models` on
+    // `ctx.remote` does not require adding `'remote:models'` to `ui-schedule`'s inject list.
+    const modelsRemote = (ctx as OptionalRemoteModelsContext).get('remote:models')
     if (modelsRemote === undefined) return undefined
     const result = await modelsRemote.catalog()
     return result.ok ? result.value : undefined

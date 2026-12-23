@@ -7,7 +7,7 @@ All non-trivial logic and styling live in dedicated `local-*` files, connected t
 
 | # | Customization | Dedicated Local File(s) | Upstream Hook File(s) | Upstream Diff Size |
 |---|---|---|---|---|
-| 1 | Consolidated UI/CSS overrides (tap highlight, mobile Settings `100dvh`, hero input floor, wider active session title, sidebar scroll CSS, desktop Plugin Manager `100cqh` scroll fix) | `packages/client/ui-theme/src/styles/local-overrides.css` | `packages/client/ui-theme/src/client/styles.ts` | +1 line |
+| 1 | Consolidated UI/CSS overrides (tap highlight, mobile Settings `100dvh`, hero input floor, wider active session title, sidebar scroll CSS) | `packages/client/ui-theme/src/styles/local-overrides.css` | `packages/client/ui-theme/src/client/styles.ts` | +1 line |
 | 2 | Full-width mobile sidebar drawer | — | `packages/client/ui-layout/src/client/AppFrame.tsx` | 1 line |
 | 3 | Windows Desktop `AppUserModelId` and window icon | `apps/desktop/src/local-windows-identity.ts` | `apps/desktop/src/main.ts` | +2 lines |
 | 4 | Unified Desktop + Web launch (`DSH_DESKTOP_WEB_*` flags and state file) | `apps/desktop-host/src/local-web-exposure.ts` | `apps/desktop-host/src/index.ts` | 5 single-line hooks |
@@ -30,7 +30,6 @@ All non-trivial logic and styling live in dedicated `local-*` files, connected t
   3. **Taller hero composer input**: raises `[data-conversation-content][data-content-phase='hero'] [data-composer-input]` `min-height` from `52px` to `60px` so larger content fonts keep breathing room below two lines.
   4. **Wider active session title in header breadcrumbs**: raises the current breadcrumb `max-width` to `480px` and the active subagent switcher button `max-width` to `504px` via `[data-conversation-header-leading] ~ div nav > span:last-child ...`. Ancestor breadcrumbs and ancestor subagent switchers automatically retain upstream's `220px` / `244px` caps.
   5. **Sidebar scroll fix CSS**: companion styles for Customization #7 (see below).
-  6. **Desktop Plugin Manager phantom scroll fix**: switches `section[data-plugin-panel]` from `inline-size` to `size` containment and overrides the Plugin Manager sidebar (`nav[aria-busy]`), mobile list (`nav[aria-busy][data-mobile]`), and empty landing pane (`div[data-empty]`) from `100dvh` to `100cqh`, eliminating the ~40px phantom vertical scroll caused by the Windows/Linux Electron titlebar padding on `.frame` when a plugin page does not overflow.
 - **How to revert**: Delete individual sections from `local-overrides.css`; if all sections are retired, delete `local-overrides.css` and remove its 1-line import from `packages/client/ui-theme/src/client/styles.ts`.
 
 ---
@@ -108,7 +107,7 @@ All non-trivial logic and styling live in dedicated `local-*` files, connected t
   - `packages/client/ui-schedule/src/client/locales/local-model-select.ts`
 - **Upstream hooks**:
   - `packages/schedule/schedule/src/types.ts` — export `ScheduleModelSelection` and add optional `modelSelection` to `ScheduleCatalogEntry`, `ScheduleCreateRequest`, and `SchedulePatch` (`null` clears).
-  - `packages/schedule/schedule/src/storage.ts` — add optional `modelSelection: scheduleModelSelectionSchema.optional()` on `scheduleTaskSchema` (keeps `scheduleDomain` at version `2` so untouched tasks stay identical to upstream and never collide with a future upstream v3).
+  - `packages/schedule/schedule/src/storage.ts` — add optional `modelSelection: scheduleModelSelectionSchema.optional()` on `scheduleTaskSchema` (keeps `scheduleDomain` at upstream's version without bumping it, so untouched tasks stay identical to upstream and never collide with future upstream schema bumps).
   - `packages/schedule/schedule/src/index.ts` — add optional `defaultModel` to `ScheduleService.Config` (fallback when a task specifies none) and wire `normalizeScheduleModelSelection` / `patchedModelSelection` through `create`, `revisedTask`, and `entry`.
   - `packages/schedule/schedule/src/runtime.ts` — own `ScheduleModelEnforcer`, split due recurring `session` batches by effective model key so differently-configured tasks do not merge, prepare/arm deliveries by `messageId`, and dispose on shutdown.
   - `packages/schedule/tool-schedule/src/index.ts` — omit `modelSelection` in `modelTask()` so the existing `additionalProperties: false` model-facing tool output schemas stay untouched.
@@ -118,7 +117,7 @@ All non-trivial logic and styling live in dedicated `local-*` files, connected t
 - **How it works**:
   - **Precedence**: `task.modelSelection ?? config.defaultModel` (when neither is set, scheduled jobs inherit the Session / Host default model unchanged).
   - **Delivery & restoration**: For `new` / `new_once` targets while idle, `agent.model.select(...)` runs immediately before `agent.followup(message)` so the selection flushes durably with the reminder. Every delivery is also armed by `messageId` on `agent/inbox/claimed` (synchronously before `ReactLoopAgent.preStep()` reads `agent.model.current()`), so busy Sessions are never hijacked mid-turn; for existing `session` targets, the previous selection is restored on `turn/end` unless the user manually switched models mid-turn.
-  - **UI**: `ScheduleModelRows` reads the model catalog through `ctx.get('remote.session')` and renders a searchable **Model** selector (plus **Reasoning effort** when the selected model advertises efforts or carries a saved effort) using the existing `RuleSelectRow` component and EN/ZH copy in `locales/local-model-select.ts`. The menu uses `local-model-select.module.css` (`height: fit-content` with the zone menu's 420px cap) instead of the zone inventory's fixed-height class, so short model lists leave no empty card below them.
+  - **UI**: `ScheduleModelRows` reads the model catalog through `ctx.get('remote:models')` and renders a searchable **Model** selector (plus **Reasoning effort** when the selected model advertises efforts or carries a saved effort) using the existing `RuleSelectRow` component and EN/ZH copy in `locales/local-model-select.ts`. The menu uses `local-model-select.module.css` (`height: fit-content` with the zone menu's 420px cap) instead of the zone inventory's fixed-height class, so short model lists leave no empty card below them.
 - **How to revert**: Remove the hooks in the 8 upstream files listed above and delete the 3 `local-*` files.
 
 ---
