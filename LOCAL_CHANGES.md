@@ -12,9 +12,8 @@ All non-trivial logic and styling live in dedicated `local-*` files, connected t
 | 3 | Windows Desktop `AppUserModelId` and window icon | `apps/desktop/src/local-windows-identity.ts` | `apps/desktop/src/main.ts` | +2 lines |
 | 4 | Unified Desktop + Web launch (`DSH_DESKTOP_WEB_*` flags and state file) | `apps/desktop-host/src/local-web-exposure.ts` | `apps/desktop-host/src/index.ts` | 5 single-line hooks |
 | 5 | Hide right-sidebar Browser guide & shortcut on non-Desktop Web clients | `packages/client/ui-sidebar-browser/src/client/local-web-carrier-filter.ts` | `packages/client/ui-sidebar-browser/src/client/index.ts` | 3 single-line hooks |
-| 6 | Unhide `session-search` bundle in Plugin Manager | — | `packages/experimental/session-search/package.json` | 1 line |
-| 7 | Android Chrome fractional-DPR sidebar scroll fix (JS state tracker + CSS) | `packages/client/ui-sidebar/src/client/local-sidebar-scroll-fix.ts` + section 5 of `local-overrides.css` | `packages/client/ui-sidebar/src/client/scroll-handoff.ts` | 3 single-line hooks |
-| 8 | Per-task (and optional global default) model selection for scheduled jobs + Automation tasks UI picker | `packages/schedule/schedule/src/local-model-selection.ts`, `packages/client/ui-schedule/src/client/local-model-select.tsx` + `local-model-select.module.css`, `packages/client/ui-schedule/src/client/locales/local-model-select.ts` | `packages/schedule/schedule/src/{types,storage,index,runtime}.ts`, `packages/schedule/tool-schedule/src/index.ts`, `packages/client/ui-schedule/src/client/{index,TaskDetail,TaskEditorFields}.{ts,tsx}` | Minimal hooks (no schema version bump, no upstream locale edits) |
+| 6 | Android Chrome fractional-DPR sidebar scroll fix (JS state tracker + CSS) | `packages/client/ui-sidebar/src/client/local-sidebar-scroll-fix.ts` + section 5 of `local-overrides.css` | `packages/client/ui-sidebar/src/client/scroll-handoff.ts` | 3 single-line hooks |
+| 7 | Per-task (and optional global default) model selection for scheduled jobs + Automation tasks UI picker | `packages/schedule/schedule/src/local-model-selection.ts`, `packages/client/ui-schedule/src/client/local-model-select.tsx` + `local-model-select.module.css`, `packages/client/ui-schedule/src/client/locales/local-model-select.ts` | `packages/schedule/schedule/src/{types,storage,index,runtime}.ts`, `packages/schedule/tool-schedule/src/index.ts`, `packages/client/ui-schedule/src/client/{index,TaskDetail,TaskEditorFields}.{ts,tsx}` | Minimal hooks (no schema version bump, no upstream locale edits) |
 
 ---
 
@@ -29,7 +28,7 @@ All non-trivial logic and styling live in dedicated `local-*` files, connected t
   2. **Mobile Settings modal `100dvh` height**: overrides `[data-shortcut-modal='settings'][role='dialog']` height with `100dvh` inside `@supports (height: 100dvh)` so mobile browser toolbars do not clip the dialog. Specificity `(0, 2, 0)` beats `.panel` `(0, 1, 0)` while still yielding to upstream's narrow-browser `@media (max-width: 767px)` `height: 100%` rule `(0, 3, 1)`.
   3. **Taller hero composer input**: raises `[data-conversation-content][data-content-phase='hero'] [data-composer-input]` `min-height` from `52px` to `60px` so larger content fonts keep breathing room below two lines.
   4. **Wider active session title in header breadcrumbs**: raises the current breadcrumb `max-width` to `480px` and the active subagent switcher button `max-width` to `504px` via `[data-conversation-header-leading] ~ div nav > span:last-child ...`. Ancestor breadcrumbs and ancestor subagent switchers automatically retain upstream's `220px` / `244px` caps.
-  5. **Sidebar scroll fix CSS**: companion styles for Customization #7 (see below).
+  5. **Sidebar scroll fix CSS**: companion styles for Customization #6 (see below).
 - **How to revert**: Delete individual sections from `local-overrides.css`; if all sections are retired, delete `local-overrides.css` and remove its 1-line import from `packages/client/ui-theme/src/client/styles.ts`.
 
 ---
@@ -75,15 +74,7 @@ All non-trivial logic and styling live in dedicated `local-*` files, connected t
 
 ---
 
-### 6. Unhide `session-search` Experimental Bundle
-
-- **Upstream hook**: `packages/experimental/session-search/package.json`
-- **What it changes**: Flips `dsh.bundle.listedByDefault` from `false` to `true` so `@deepseek-ai/dsh-experimental-session-search` appears directly in the Plugin Manager list without manual lookup.
-- **How to revert**: Set `"listedByDefault": false` in `packages/experimental/session-search/package.json`.
-
----
-
-### 7. Android Chrome Fractional-DPR Sidebar Scroll Fix
+### 6. Android Chrome Fractional-DPR Sidebar Scroll Fix
 
 - **Local files**:
   - `packages/client/ui-sidebar/src/client/local-sidebar-scroll-fix.ts`
@@ -98,7 +89,7 @@ All non-trivial logic and styling live in dedicated `local-*` files, connected t
 
 ---
 
-### 8. Per-Task & Global Default Model Selection for Scheduled Jobs
+### 7. Per-Task & Global Default Model Selection for Scheduled Jobs
 
 - **Local files**:
   - `packages/schedule/schedule/src/local-model-selection.ts`
